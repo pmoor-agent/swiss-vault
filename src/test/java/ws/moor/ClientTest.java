@@ -560,22 +560,35 @@ public class ClientTest {
     assertThat(selectedText().trim()).isEqualTo("password user: p@ss-w0rd!#1 sec$ret/2 edit");
 
     // touch long-press expands the initial browser word selection once, then lets handle drags adjust it
-    page.evaluate("() => window.getSelection().removeAllRanges()");
-    valueElement.evaluate("el => {"
-        + "el.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch', bubbles: true}));"
-        + "const node = el.firstChild;"
-        + "const i = node.data.indexOf('w0rd');"
-        + "window.getSelection().setBaseAndExtent(node, i, node, i + 4);"
-        + "}");
+    clearSelection();
+    valueElement.evaluate("el => el.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch', bubbles: true}))");
+    selectSubstring(valueElement, "w0rd");
     assertThat(selectedText()).isEqualTo("p@ss-w0rd!#1");
 
     // adjusting the selection afterwards (like dragging a selection handle) is not re-expanded
-    valueElement.evaluate("el => {"
-        + "const node = el.firstChild;"
-        + "const i = node.data.indexOf('w0rd');"
-        + "window.getSelection().setBaseAndExtent(node, i, node, i + 4);"
-        + "}");
+    selectSubstring(valueElement, "w0rd");
     assertThat(selectedText()).isEqualTo("w0rd");
+  }
+
+  private void clearSelection() {
+    page.evaluate("() => new Promise(resolve => {"
+        + "const selection = window.getSelection();"
+        + "if (selection.rangeCount === 0) {"
+        + "  resolve();"
+        + "  return;"
+        + "}"
+        + "document.addEventListener('selectionchange', () => resolve(), {once: true});"
+        + "selection.removeAllRanges();"
+        + "})");
+  }
+
+  private void selectSubstring(Locator element, String substring) {
+    element.evaluate("(el, sub) => new Promise(resolve => {"
+        + "const node = el.firstChild;"
+        + "const i = node.data.indexOf(sub);"
+        + "document.addEventListener('selectionchange', () => resolve(), {once: true});"
+        + "window.getSelection().setBaseAndExtent(node, i, node, i + sub.length);"
+        + "})", substring);
   }
 
   private void doubleClickSubstring(Locator element, String substring) {
